@@ -57,11 +57,11 @@ De esta forma, los datos se conservan aunque los contenedores se detengan o se v
 
 Se ha utilizado una instancia EC2 previamente creada, junto con su grupo de seguridad y un dominio configurado mediante No-IP.
 
-![Instancia EC2](capturas/01-instancia-ec2.png)
+![Instancia EC2](evidencias/01-Instancia.png)
 
-![Grupo de seguridad](capturas/02-grupo-seguridad.png)
+![Grupo de seguridad](evidencias/02-GrupoSeguridad.png)
 
-![Configuración del dominio No-IP](capturas/03-dominio-noip.png)
+![Configuración del dominio No-IP](evidencias/03-DominioNoIp.png)
 
 ### 2. Autenticación en Docker Hardened Images
 
@@ -71,7 +71,7 @@ Se ha creado una cuenta gratuita de Docker y se ha iniciado sesión en el regist
 docker login dhi.io
 ```
 
-![Autenticación en DHI](capturas/04-docker-login-dhi.png)
+![Autenticación en DHI](evidencias/04-LoginDocker.png)
 
 ### 3. Configuración de Docker Compose
 
@@ -79,7 +79,7 @@ Se ha definido la infraestructura mediante el archivo `compose.yaml`, especifica
 
 Las credenciales y los parámetros de configuración se almacenan en un archivo `.env`, evitando incluir información sensible directamente en el archivo Compose.
 
-![Configuración Docker Compose](capturas/05-compose.png)
+![Configuración Docker Compose](evidencias/05-PullImagenes.png)
 
 ### 4. Descarga de imágenes
 
@@ -91,7 +91,7 @@ docker compose pull
 
 Se han utilizado Docker Hardened Images para WordPress, MariaDB, phpMyAdmin y Nginx.
 
-![Imágenes Docker descargadas](capturas/06-imagenes-dhi.png)
+![Imágenes Docker descargadas](evidencias/06-ImagenesDocker.png)
 
 ### 5. Inicio de los servicios
 
@@ -109,7 +109,7 @@ docker compose ps -a
 
 MariaDB alcanza el estado `Healthy`, mientras que el resto de servicios permanecen ejecutándose correctamente. El servicio auxiliar `db-init` finaliza su ejecución correctamente.
 
-![Contenedores Docker funcionando](capturas/07-contenedores.png)
+![Contenedores Docker funcionando](evidencias/07-Contenedores.png)
 
 ### 6. Acceso a WordPress mediante HTTPS
 
@@ -119,13 +119,11 @@ Finalmente, se ha completado el asistente de instalación de WordPress y se ha c
 
 https://eagertulip721.ddns.net
 
-![WordPress funcionando mediante HTTPS](capturas/08-wordpress-https.png)
+![WordPress funcionando mediante HTTPS](evidencias/08-WordpressFuncionando.png)
 
 ### 7. Administración de la base de datos
 
 Se utiliza phpMyAdmin para administrar la base de datos MariaDB desde una interfaz gráfica.
-
-![phpMyAdmin](capturas/09-phpmyadmin.png)
 
 ## 🔐 Seguridad
 
