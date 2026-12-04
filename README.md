@@ -1,12 +1,12 @@
-# 🐳 Despliegue de WordPress con Docker y Docker Compose
+#  Despliegue de WordPress con Docker y Docker Compose
 
-## 📌 Descripción del proyecto
+##  Descripción del proyecto
 
 En esta práctica se ha realizado el despliegue de una aplicación **WordPress** utilizando Docker y Docker Compose sobre una instancia EC2 de Amazon Web Services (AWS).
 
 La infraestructura utiliza **Docker Hardened Images (DHI)** para los servicios principales, con el objetivo de mejorar la seguridad de los contenedores. También se ha configurado una base de datos MariaDB, phpMyAdmin para su administración y un sistema de acceso HTTPS mediante Nginx y HTTPS-Portal.
 
-## 🛠️ Tecnologías utilizadas
+## Tecnologías utilizadas
 
 - **Amazon EC2:** alojamiento de la infraestructura.
 - **Docker:** ejecución de los servicios mediante contenedores.
@@ -19,7 +19,7 @@ La infraestructura utiliza **Docker Hardened Images (DHI)** para los servicios p
 - **HTTPS-Portal:** configuración automática de HTTPS mediante certificados SSL.
 - **No-IP:** resolución del dominio hacia la IP pública de la instancia EC2.
 
-## 🏗️ Arquitectura del despliegue
+## Arquitectura del despliegue
 
 El proyecto está compuesto por los siguientes servicios:
 
@@ -51,7 +51,7 @@ Se han configurado dos volúmenes:
 
 De esta forma, los datos se conservan aunque los contenedores se detengan o se vuelvan a crear.
 
-## ⚙️ Configuración y despliegue
+## Configuración y despliegue
 
 ### 1. Preparación de AWS
 
@@ -125,7 +125,7 @@ https://eagertulip721.ddns.net
 
 Se utiliza phpMyAdmin para administrar la base de datos MariaDB desde una interfaz gráfica.
 
-## 🔐 Seguridad
+## Seguridad
 
 Durante el despliegue se han aplicado las siguientes medidas:
 
@@ -138,7 +138,7 @@ Durante el despliegue se han aplicado las siguientes medidas:
 
 **Importante:** el archivo `.env` no debe incluirse en el repositorio público. Se debe utilizar un `.env.example` sin credenciales reales.
 
-## 📂 Estructura del proyecto
+## Estructura del proyecto
 
 ```text
 3.2-Wordpress/
@@ -161,7 +161,7 @@ Durante el despliegue se han aplicado las siguientes medidas:
     └── 09-phpmyadmin.png
 ```
 
-## 👨‍💻 Autor
+## Autor
 
 Práctica realizada como parte del módulo de **Implantación de Aplicaciones Web (IAW)**, correspondiente al curso 2026/2027.
 
