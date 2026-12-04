@@ -1,0 +1,97 @@
+services:
+  mariadb:
+    image: dhi.io/mariadb:13.2.1-debian
+    environment:
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD}
+    volumes:
+      - mariadb_data:/var/lib/mysql
+    networks:
+      - backend-network
+    restart: always
+    healthcheck:
+      test: ["CMD", "mariadb-admin", "ping", "-h", "127.0.0.1", "-uroot", "-p${MARIADB_ROOT_PASSWORD}", "--silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  db-init:
+    image: dhi.io/mariadb:13.2.1-debian
+    entrypoint: ["mariadb"]
+    command:
+      - "-h"
+      - "mariadb"
+      - "-uroot"
+      - "-p${MARIADB_ROOT_PASSWORD}"
+      - "-e"
+      - "CREATE DATABASE IF NOT EXISTS wordpress; CREATE USER IF NOT EXISTS '${WORDPRESS_DB_USER}'@'%' IDENTIFIED BY '${WORDPRESS_DB_PASSWORD}'; GRANT ALL PRIVILEGES ON wordpress.* TO '${WORDPRESS_DB_USER}'@'%'; FLUSH PRIVILEGES;"
+    networks:
+      - backend-network
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    restart: "no"
+
+  wordpress:
+    image: dhi.io/wordpress:6.9-alpine-php8.3-fpm
+    environment:
+      WORDPRESS_DB_HOST: mariadb
+      WORDPRESS_DB_NAME: wordpress
+      WORDPRESS_DB_USER: ${WORDPRESS_DB_USER}
+      WORDPRESS_DB_PASSWORD: ${WORDPRESS_DB_PASSWORD}
+    volumes:
+      - wordpress_data:/var/www/html
+    networks:
+      - frontend-network
+      - backend-network
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+    restart: always
+
+  phpmyadmin:
+    image: dhi.io/phpmyadmin:5.2.3-debian-php-fpm
+    environment:
+      PMA_HOST: mariadb
+    networks:
+      - backend-network
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    restart: always
+
+  nginx:
+    image: dhi.io/nginx:1
+    ports:
+      - "8080:8080"
+    volumes:
+      - wordpress_data:/var/www/html:ro
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    networks:
+      - frontend-network
+      - backend-network
+    depends_on:
+      - wordpress
+      - phpmyadmin
+    restart: always
+
+  https-portal:
+    image: steveltn/https-portal:1
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAINS: "${DOMAIN} -> http://nginx:8080"
+      STAGE: production
+    networks:
+      - frontend-network
+    depends_on:
+      - nginx
+    restart: always
+
+volumes:
+  mariadb_data:
+  wordpress_data:
+
+networks:
+  frontend-network:
+  backend-network:
