@@ -1,168 +1,254 @@
-#  Despliegue de WordPress con Docker y Docker Compose
+# Práctica 3.2 – Despliegue de WordPress con Docker Compose
 
-##  Descripción del proyecto
+## 1. Objetivo
 
-En esta práctica se ha realizado el despliegue de una aplicación **WordPress** utilizando Docker y Docker Compose sobre una instancia EC2 de Amazon Web Services (AWS).
+Desplegar WordPress en una instancia EC2 utilizando Docker Compose y Docker Hardened Images (DHI).
 
-La infraestructura utiliza **Docker Hardened Images (DHI)** para los servicios principales, con el objetivo de mejorar la seguridad de los contenedores. También se ha configurado una base de datos MariaDB, phpMyAdmin para su administración y un sistema de acceso HTTPS mediante Nginx y HTTPS-Portal.
+La infraestructura incluye:
 
-## Tecnologías utilizadas
-
-- **Amazon EC2:** alojamiento de la infraestructura.
-- **Docker:** ejecución de los servicios mediante contenedores.
-- **Docker Compose:** orquestación de los contenedores.
-- **Docker Hardened Images:** imágenes endurecidas para WordPress, MariaDB, phpMyAdmin y Nginx.
-- **WordPress:** gestor de contenidos.
-- **MariaDB:** sistema de gestión de bases de datos.
+- **WordPress:** aplicación web.
+- **MariaDB:** base de datos.
 - **phpMyAdmin:** administración gráfica de MariaDB.
 - **Nginx:** servidor web y proxy inverso.
-- **HTTPS-Portal:** configuración automática de HTTPS mediante certificados SSL.
-- **No-IP:** resolución del dominio hacia la IP pública de la instancia EC2.
+- **HTTPS-Portal:** acceso HTTPS automático mediante certificados SSL.
+- **db-init:** servicio auxiliar que crea la base de datos y el usuario de WordPress.
 
-## Arquitectura del despliegue
+## 2. Arquitectura
 
-El proyecto está compuesto por los siguientes servicios:
+| Servicio | Imagen |
+|---|---|
+| MariaDB | `dhi.io/mariadb:13.2.1-debian` |
+| WordPress | `dhi.io/wordpress:6.9-alpine-php8.3-fpm` |
+| phpMyAdmin | `dhi.io/phpmyadmin:5.2.3-debian-php-fpm` |
+| Nginx | `dhi.io/nginx:1` |
+| HTTPS-Portal | `steveltn/https-portal:1` |
 
-| Servicio | Imagen | Función |
-|---|---|---|
-| WordPress | `dhi.io/wordpress:6.9-alpine-php8.3-fpm` | Aplicación web |
-| MariaDB | `dhi.io/mariadb:13.2.1-debian` | Base de datos |
-| phpMyAdmin | `dhi.io/phpmyadmin:5.2.3-debian-php-fpm` | Administración de la base de datos |
-| Nginx | `dhi.io/nginx:1` | Servidor web y proxy |
-| HTTPS-Portal | `steveltn/https-portal:1` | Gestión del acceso HTTPS |
+### Redes
 
-También se utiliza un servicio auxiliar `db-init` para preparar la base de datos antes de iniciar la aplicación.
+- `frontend-network`: comunicación de los servicios web.
+- `backend-network`: comunicación interna con la base de datos.
 
-### Redes Docker
+MariaDB no publica puertos al exterior. Los servicios se comunican mediante las redes internas de Docker.
 
-Se han configurado dos redes para organizar la comunicación entre los servicios:
+### Volúmenes
 
-- **frontend-network:** comunicación de los servicios relacionados con el acceso web.
-- **backend-network:** comunicación interna con la base de datos.
+- `mariadb_data`: persiste los datos de MariaDB.
+- `wordpress_data`: persiste los archivos de WordPress.
 
-MariaDB no publica su puerto en la máquina anfitriona, por lo que su acceso queda limitado a la comunicación interna de Docker.
+## 3. Archivos de configuración
 
-### Volúmenes persistentes
+### `.env`
 
-Se han configurado dos volúmenes:
+Contiene las variables de entorno utilizadas por Docker Compose:
 
-- `mariadb_data`: almacena los datos de MariaDB.
-- `wordpress_data`: almacena los archivos de WordPress.
+```env
+DOMAIN=tu-dominio.ddns.net
 
-De esta forma, los datos se conservan aunque los contenedores se detengan o se vuelvan a crear.
+MARIADB_ROOT_PASSWORD=contraseña_root
 
-## Configuración y despliegue
+WORDPRESS_DB_USER=wordpress_user
+WORDPRESS_DB_PASSWORD=contraseña_wordpress
+```
 
-### 1. Preparación de AWS
+Se utiliza para no escribir las credenciales directamente en `compose.yaml`.
 
-Se ha utilizado una instancia EC2 previamente creada, junto con su grupo de seguridad y un dominio configurado mediante No-IP.
+**Importante:** no subir credenciales reales a repositorios públicos. Utilizar `.env.example` como plantilla y mantener `.env` fuera de Git.
 
-![Instancia EC2](evidencias/01-Instancia.png)
+### `compose.yaml`
 
-![Grupo de seguridad](evidencias/02-GrupoSeguridad.png)
+Define los servicios, imágenes, redes, volúmenes y dependencias.
 
-![Configuración del dominio No-IP](evidencias/03-DominioNoIp.png)
+Aspectos importantes:
 
-### 2. Autenticación en Docker Hardened Images
+- MariaDB utiliza un volumen persistente y un `healthcheck`.
+- `db-init` espera a que MariaDB esté saludable (`service_healthy`).
+- `db-init` crea la base de datos `wordpress`, su usuario y sus permisos.
+- WordPress espera a que `db-init` termine correctamente (`service_completed_successfully`).
+- Nginx comparte el volumen de WordPress en modo lectura.
+- HTTPS-Portal publica los puertos 80 y 443 y redirige el dominio hacia Nginx.
 
-Se ha creado una cuenta gratuita de Docker y se ha iniciado sesión en el registro de Docker Hardened Images mediante:
+### `nginx.conf`
+
+Configura Nginx para escuchar en el puerto `8080`.
+
+Elementos importantes:
+
+- `root /var/www/html`: directorio de WordPress.
+- `try_files`: permite gestionar las rutas de WordPress.
+- `fastcgi_pass wordpress:9000`: comunica Nginx con PHP-FPM de WordPress.
+- `/phpmyadmin/`: configura el acceso a phpMyAdmin.
+
+## 4. Procedimiento de despliegue
+
+### 1. Preparar la instancia EC2
+
+Se utiliza una instancia EC2 previamente creada y un dominio configurado mediante No-IP.
+
+El grupo de seguridad debe permitir:
+
+- SSH: puerto 22.
+- HTTP: puerto 80.
+- HTTPS: puerto 443.
+
+Comprobar que el dominio apunta a la IP pública de la instancia.
+
+### 2. Autenticarse en Docker Hardened Images
 
 ```bash
 docker login dhi.io
 ```
 
-![Autenticación en DHI](evidencias/04-LoginDocker.png)
+Introducir las credenciales de Docker.
 
-### 3. Configuración de Docker Compose
+### 3. Preparar los archivos
 
-Se ha definido la infraestructura mediante el archivo `compose.yaml`, especificando los servicios, imágenes, variables de entorno, redes, volúmenes y dependencias.
+Situarse en el directorio del proyecto:
 
-Las credenciales y los parámetros de configuración se almacenan en un archivo `.env`, evitando incluir información sensible directamente en el archivo Compose.
+```bash
+cd 3.2-Wordpress
+```
 
-![Configuración Docker Compose](evidencias/05-PullImagenes.png)
+Comprobar los archivos:
 
-### 4. Descarga de imágenes
+```bash
+ls -la
+```
 
-Se han descargado las imágenes necesarias mediante:
+Editar las variables de entorno:
+
+```bash
+nano .env
+```
+
+Revisar especialmente el dominio y las contraseñas.
+
+### 4. Descargar las imágenes
 
 ```bash
 docker compose pull
 ```
 
-Se han utilizado Docker Hardened Images para WordPress, MariaDB, phpMyAdmin y Nginx.
+Descarga todas las imágenes definidas en `compose.yaml`.
 
-![Imágenes Docker descargadas](evidencias/06-ImagenesDocker.png)
+### 5. Comprobar e iniciar los servicios
 
-### 5. Inicio de los servicios
+Validar la configuración:
 
-Una vez comprobada la configuración, se han iniciado los servicios con:
+```bash
+docker compose config
+```
+
+Iniciar los contenedores en segundo plano:
 
 ```bash
 docker compose up -d
 ```
 
-Para comprobar el estado de los contenedores se ha utilizado:
+Consultar el estado:
 
 ```bash
 docker compose ps -a
 ```
 
-MariaDB alcanza el estado `Healthy`, mientras que el resto de servicios permanecen ejecutándose correctamente. El servicio auxiliar `db-init` finaliza su ejecución correctamente.
+MariaDB debe alcanzar el estado `Healthy` y `db-init` debe finalizar correctamente.
 
-![Contenedores Docker funcionando](evidencias/07-Contenedores.png)
+### 6. Consultar registros si hay errores
 
-### 6. Acceso a WordPress mediante HTTPS
-
-Finalmente, se ha completado el asistente de instalación de WordPress y se ha comprobado el acceso a la página principal mediante el dominio configurado.
-
-**URL de acceso:**
-
-https://eagertulip721.ddns.net
-
-![WordPress funcionando mediante HTTPS](evidencias/08-WordpressFuncionando.png)
-
-### 7. Administración de la base de datos
-
-Se utiliza phpMyAdmin para administrar la base de datos MariaDB desde una interfaz gráfica.
-
-## Seguridad
-
-Durante el despliegue se han aplicado las siguientes medidas:
-
-- Utilización de Docker Hardened Images en los servicios principales.
-- Separación de los servicios mediante redes Docker.
-- MariaDB no expone directamente su puerto al exterior.
-- Almacenamiento de credenciales mediante variables de entorno en `.env`.
-- Acceso a WordPress mediante HTTPS.
-- Persistencia de los datos mediante volúmenes Docker.
-
-**Importante:** el archivo `.env` no debe incluirse en el repositorio público. Se debe utilizar un `.env.example` sin credenciales reales.
-
-## Estructura del proyecto
-
-```text
-3.2-Wordpress/
-│
-├── compose.yaml
-├── nginx.conf
-├── .env
-├── .env.example
-├── .gitignore
-│
-└── capturas/
-    ├── 01-instancia-ec2.png
-    ├── 02-grupo-seguridad.png
-    ├── 03-dominio-noip.png
-    ├── 04-docker-login-dhi.png
-    ├── 05-compose.png
-    ├── 06-imagenes-dhi.png
-    ├── 07-contenedores.png
-    ├── 08-wordpress-https.png
-    └── 09-phpmyadmin.png
+```bash
+docker compose logs
 ```
 
-## Autor
+Consultar un servicio concreto:
 
-Práctica realizada como parte del módulo de **Implantación de Aplicaciones Web (IAW)**, correspondiente al curso 2026/2027.
+```bash
+docker compose logs mariadb
+docker compose logs wordpress
+docker compose logs nginx
+docker compose logs https-portal
+```
 
-**IES Celia Viñas – 2º DAW**
+Seguir los registros en tiempo real:
+
+```bash
+docker compose logs -f
+```
+
+### 7. Acceder a WordPress
+
+Abrir en el navegador:
+
+```text
+https://tu-dominio.ddns.net
+```
+
+Completar el asistente de instalación de WordPress.
+
+### 8. Acceder a phpMyAdmin
+
+Abrir:
+
+```text
+https://tu-dominio.ddns.net/phpmyadmin/
+```
+
+Permite administrar gráficamente la base de datos MariaDB.
+
+## 5. Comandos Docker importantes
+
+| Comando | Función |
+|---|---|
+| `docker compose pull` | Descarga las imágenes |
+| `docker compose config` | Valida y muestra la configuración |
+| `docker compose up -d` | Crea e inicia los contenedores |
+| `docker compose ps -a` | Muestra todos los contenedores del proyecto |
+| `docker compose logs` | Consulta los registros |
+| `docker compose down` | Detiene y elimina contenedores y redes |
+| `docker compose down -v` | También elimina los volúmenes persistentes |
+| `docker compose restart` | Reinicia los servicios |
+| `docker compose up -d --force-recreate` | Fuerza la recreación de los contenedores |
+
+**Cuidado:** `docker compose down -v` elimina los volúmenes y, por tanto, los datos persistentes de WordPress y MariaDB.
+
+## 6. Problemas habituales
+
+| Problema | Qué comprobar |
+|---|---|
+| No se descargan las imágenes | Autenticación con `docker login dhi.io` |
+| MariaDB no llega a Healthy | Contraseña y registros de MariaDB |
+| `db-init` falla | Que MariaDB esté saludable y las credenciales sean correctas |
+| WordPress no conecta con MariaDB | Host `mariadb`, nombre de BD y credenciales |
+| No funciona HTTPS | Dominio, DNS y puertos 80/443 |
+| Nginx no sirve WordPress | `nginx.conf`, redes y servicio WordPress |
+| No se accede a phpMyAdmin | Configuración de `/phpmyadmin/` y servicio correspondiente |
+| Los cambios desaparecen | Comprobar los volúmenes persistentes |
+
+## 7. Evidencias
+
+Capturas incluidas en la práctica:
+
+1. `01-instancia-ec2.png`
+2. `02-grupo-seguridad.png`
+3. `03-dominio-noip.png`
+4. `04-docker-login-dhi.png`
+5. `05-compose.png`
+6. `06-imagenes-dhi.png`
+7. `07-contenedores.png`
+8. `08-wordpress-https.png`
+9. `09-phpmyadmin.png`
+
+## 8. Resumen para el examen
+
+Orden general de despliegue:
+
+1. Comprobar EC2, dominio y conectividad.
+2. Autenticarse en `dhi.io`.
+3. Configurar `.env`.
+4. Revisar `compose.yaml` y `nginx.conf`.
+5. Descargar imágenes con `docker compose pull`.
+6. Validar con `docker compose config`.
+7. Levantar con `docker compose up -d`.
+8. Comprobar con `docker compose ps -a`.
+9. Revisar logs si algún servicio falla.
+10. Acceder a WordPress y phpMyAdmin mediante HTTPS.
+
+**Idea clave:** Docker Compose levanta toda la infraestructura y controla el orden de arranque mediante `depends_on`, mientras que las redes y volúmenes permiten la comunicación interna y la persistencia de los datos.
